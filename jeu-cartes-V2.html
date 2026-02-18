@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jeu de Phrases</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,600;0,700;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f7f4ee;
+    --surface: #ffffff;
+    --ink: #1a1612;
+    --muted: #8a8070;
+    --border: #d8d0c4;
+    --sujet: #2a5c45;
+    --sujet-light: #e8f2ed;
+    --contrainte: #5c3a8a;
+    --contrainte-light: #f0eaf8;
+    --accent: #e8b84b;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      radial-gradient(ellipse at 20% 50%, rgba(42,92,69,0.03) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(92,58,138,0.03) 0%, transparent 60%);
+    pointer-events: none; z-index: 0;
+  }
+
+  header {
+    width: 100%;
+    padding: 2.5rem 2rem 2rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    border-bottom: 2px solid var(--ink);
+    position: relative; z-index: 1;
+    flex-wrap: wrap; gap: 1rem;
+  }
+
+  .header-left h1 {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(1.8rem, 4vw, 3rem);
+    font-weight: 700; line-height: 1; letter-spacing: -0.02em;
+  }
+
+  .header-left p {
+    font-size: 0.6rem; color: var(--muted);
+    letter-spacing: 0.25em; text-transform: uppercase; margin-top: 0.5rem;
+  }
+
+  .header-stats { display: flex; gap: 1.5rem; padding-bottom: 0.2rem; }
+
+  .stat-pill { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
+  .stat-pill .num { font-family: 'Fraunces', serif; font-size: 1.6rem; line-height: 1; font-weight: 600; }
+  .stat-pill .lbl { font-size: 0.5rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+  .stat-pill.sujet .num { color: var(--sujet); }
+  .stat-pill.contrainte .num { color: var(--contrainte); }
+  .stat-pill.defausse .num { color: var(--muted); }
+
+  main {
+    flex: 1; width: 100%; max-width: 100%;
+    padding: 2.5rem 1.5rem 3rem;
+    display: flex; flex-direction: column;
+    align-items: center; gap: 2rem;
+    position: relative; z-index: 1;
+  }
+
+  .instruction {
+    background: var(--accent); color: var(--ink);
+    font-size: 0.62rem; letter-spacing: 0.12em;
+    text-transform: uppercase; padding: 0.65rem 1.4rem;
+    border-radius: 2px; text-align: center;
+    width: 100%; max-width: 700px;
+  }
+
+  /* ── SETUP ZONE (drag & drop) ── */
+  .setup-zone {
+    width: 100%; max-width: 700px;
+    display: flex; flex-direction: column; gap: 1.2rem;
+  }
+
+  .drop-row { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+  .drop-area {
+    flex: 1; min-width: 200px;
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 1.5rem 1rem;
+    display: flex; flex-direction: column;
+    align-items: center; gap: 0.8rem;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative; text-align: center;
+  }
+
+  .drop-area input[type="file"] {
+    position: absolute; inset: 0;
+    opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+
+  .drop-area.drag-over {
+    border-color: var(--accent);
+    background: rgba(232,184,75,0.06);
+  }
+
+  .drop-area.sujet-drop { border-color: rgba(42,92,69,0.3); }
+  .drop-area.sujet-drop.drag-over { border-color: var(--sujet); background: var(--sujet-light); }
+  .drop-area.contrainte-drop { border-color: rgba(92,58,138,0.3); }
+  .drop-area.contrainte-drop.drag-over { border-color: var(--contrainte); background: var(--contrainte-light); }
+
+  .drop-area.has-files { cursor: default; }
+
+  .drop-icon { font-size: 1.8rem; }
+
+  .drop-label {
+    font-size: 0.55rem; letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .drop-area.sujet-drop .drop-label { color: var(--sujet); }
+  .drop-area.contrainte-drop .drop-label { color: var(--contrainte); }
+
+  .drop-hint {
+    font-size: 0.5rem; color: var(--muted);
+    letter-spacing: 0.1em; line-height: 1.5;
+  }
+
+  .drop-count {
+    font-family: 'Fraunces', serif;
+    font-size: 1.4rem; font-weight: 600;
+    display: none;
+  }
+
+  .drop-area.sujet-drop .drop-count { color: var(--sujet); }
+  .drop-area.contrainte-drop .drop-count { color: var(--contrainte); }
+
+  .drop-thumbs {
+    display: flex; flex-wrap: wrap;
+    gap: 4px; justify-content: center;
+    max-height: 80px; overflow: hidden;
+  }
+
+  .drop-thumb {
+    width: 32px; height: 32px;
+    border-radius: 3px; overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .drop-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+  .setup-actions { display: flex; gap: 0.8rem; justify-content: center; flex-wrap: wrap; }
+
+  .setup-note {
+    font-size: 0.52rem; color: var(--muted);
+    letter-spacing: 0.1em; line-height: 1.7;
+    background: var(--surface); padding: 0.7rem 1rem;
+    border-radius: 4px; border-left: 3px solid var(--accent);
+  }
+
+  /* ── GAME ZONE ── */
+  .game-zone {
+    width: 100%; display: flex; flex-direction: column;
+    align-items: center; gap: 2rem;
+  }
+
+  /* ── CARD TABLE ── */
+  .card-table {
+    display: flex; align-items: stretch;
+    width: 100%; max-width: 700px;
+    border: 2px solid var(--ink);
+    border-radius: 12px; overflow: hidden;
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+
+  .card-panel { flex: 1; display: flex; flex-direction: column; }
+
+  .card-panel-header {
+    padding: 0.7rem 1.2rem; font-size: 0.55rem;
+    letter-spacing: 0.3em; text-transform: uppercase;
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+
+  .card-panel.sujet .card-panel-header { background: var(--sujet); color: white; border-bottom: 2px solid var(--ink); }
+  .card-panel.contrainte .card-panel-header { background: var(--contrainte); color: white; border-bottom: 2px solid var(--ink); }
+
+  .card-divider { width: 2px; background: var(--ink); flex-shrink: 0; }
+
+  .card-panel-body {
+    flex: 1; display: flex; align-items: center;
+    justify-content: center; padding: 1.5rem 1rem;
+    min-height: 240px; overflow: hidden;
+  }
+
+  .card-panel.sujet .card-panel-body { background: var(--sujet-light); }
+  .card-panel.contrainte .card-panel-body { background: var(--contrainte-light); }
+
+  .card-empty-state {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 0.6rem; color: var(--border);
+  }
+
+  .card-empty-state .empty-icon { font-size: 2rem; opacity: 0.4; }
+  .card-empty-state span { font-size: 0.55rem; letter-spacing: 0.2em; text-transform: uppercase; }
+
+  .card-display {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 0.9rem; width: 100%;
+    animation: revealCard 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+
+  @keyframes revealCard {
+    0% { opacity: 0; transform: translateY(14px) scale(0.94); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .card-image-wrap {
+    width: 100% ; height: auto;
+    max-width: 200px;
+    border-radius: 8px; overflow: hidden;
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 rgba(0,0,0,0.12);
+    flex-shrink: 0;
+    background: rgba(255,255,255,0.5);
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .card-image-wrap img { width: 100%; height: auto; object-fit: unset; display: block; }
+
+  .card-title {
+    font-family: 'Fraunces', serif;
+    font-size: 1rem; font-weight: 600;
+    text-align: center; line-height: 1.3; text-transform: capitalize;
+  }
+
+  /* ── SENTENCE ── */
+  .sentence-area {
+    width: 100%; max-width: 700px;
+    background: var(--surface);
+    border: 2px solid var(--ink); border-radius: 8px;
+    box-shadow: 3px 3px 0 var(--ink); overflow: hidden;
+    transition: all 0.3s;
+  }
+
+  .sentence-area.hidden { opacity: 0; pointer-events: none; height: 0; overflow: hidden; border: none; box-shadow: none; }
+
+  .sentence-header {
+    background: var(--ink); color: white;
+    padding: 0.6rem 1.2rem; font-size: 0.55rem;
+    letter-spacing: 0.25em; text-transform: uppercase;
+  }
+
+  .sentence-input {
+    width: 100%; padding: 1rem 1.2rem;
+    font-family: 'Fraunces', serif; font-style: italic;
+    font-size: 1.05rem; color: var(--ink);
+    border: none; outline: none; background: white;
+    resize: none; min-height: 70px; line-height: 1.6;
+  }
+
+  .sentence-input::placeholder { color: var(--border); font-style: italic; }
+
+  /* ── BUTTONS ── */
+  .actions { display: flex; gap: 0.8rem; flex-wrap: wrap; justify-content: center; }
+
+  .btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem; letter-spacing: 0.2em;
+    text-transform: uppercase; padding: 0.75rem 1.5rem;
+    border-radius: 4px; border: 2px solid;
+    cursor: pointer; transition: all 0.15s ease;
+    background: transparent; position: relative;
+  }
+
+  .btn::after {
+    content: ''; position: absolute;
+    bottom: -4px; right: -4px;
+    width: 100%; height: 100%;
+    border-radius: 4px; border: 2px solid;
+    z-index: -1; transition: all 0.15s ease;
+  }
+
+  .btn:active { transform: translate(2px, 2px); }
+  .btn:active::after { bottom: -2px; right: -2px; }
+
+  .btn-primary { border-color: var(--ink); background: var(--ink); color: white; }
+  .btn-primary::after { border-color: var(--accent); }
+  .btn-primary:hover:not(:disabled) { background: #2e2820; }
+
+  .btn-secondary { border-color: var(--ink); color: var(--ink); }
+  .btn-secondary::after { border-color: var(--muted); }
+  .btn-secondary:hover:not(:disabled) { background: var(--ink); color: white; }
+
+  .btn-ghost { border-color: var(--border); color: var(--muted); }
+  .btn-ghost::after { border-color: var(--border); }
+  .btn-ghost:hover:not(:disabled) { border-color: var(--muted); color: var(--ink); }
+
+  .btn-reset { border-color: #c0392b; color: #c0392b; }
+  .btn-reset::after { border-color: #e74c3c; }
+  .btn-reset:hover:not(:disabled) { background: #c0392b; color: white; }
+
+  .btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+  .btn:disabled::after { display: none; }
+
+  /* ── DISCARD ── */
+  .section-divider {
+    display: flex; align-items: center; gap: 0.8rem;
+    width: 100%; max-width: 700px;
+    cursor: pointer; user-select: none;
+  }
+
+  .section-divider hr { flex: 1; border: none; border-top: 1px solid var(--border); }
+
+  .section-divider span {
+    font-size: 0.55rem; letter-spacing: 0.25em;
+    text-transform: uppercase; color: var(--muted);
+    white-space: nowrap; flex-shrink: 0;
+  }
+
+  .discard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 0.6rem; width: 100%; max-width: 700px;
+    max-height: 200px; overflow-y: auto;
+  }
+
+  .discard-item { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
+
+  .discard-thumb {
+    width: 60px; height: 60px; border-radius: 4px; overflow: hidden;
+    border: 1px solid var(--border); background: var(--surface);
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .discard-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .discard-item.type-sujet .discard-thumb { border-color: var(--sujet); }
+  .discard-item.type-contrainte .discard-thumb { border-color: var(--contrainte); }
+
+  .discard-item-label {
+    font-size: 0.45rem; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--muted);
+    text-align: center; line-height: 1.3; max-width: 70px; word-break: break-word;
+  }
+
+  .discard-empty {
+    font-size: 0.6rem; color: var(--border);
+    letter-spacing: 0.15em; text-align: center;
+    padding: 1rem; width: 100%; max-width: 700px;
+  }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed; bottom: 2rem; left: 50%;
+    transform: translateX(-50%) translateY(5rem);
+    background: var(--ink); color: white;
+    font-size: 0.6rem; letter-spacing: 0.2em; text-transform: uppercase;
+    padding: 0.75rem 1.5rem; border-radius: 4px;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: 200; white-space: nowrap;
+    box-shadow: 3px 3px 0 var(--accent);
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  footer {
+    width: 100%; padding: 1.5rem 2rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.5rem; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--muted);
+    text-align: center; position: relative; z-index: 1;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>Jeu de Phrases</h1>
+    <p>Sujet · Contrainte grammaticale · Construction de phrases</p>
+  </div>
+  <div class="header-stats">
+    <div class="stat-pill sujet">
+      <span class="num" id="countSujets">0</span>
+      <span class="lbl">Sujets</span>
+    </div>
+    <div class="stat-pill contrainte">
+      <span class="num" id="countContraintes">0</span>
+      <span class="lbl">Contraintes</span>
+    </div>
+    <div class="stat-pill defausse">
+      <span class="num" id="countDiscard">0</span>
+      <span class="lbl">Défausse</span>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <div class="instruction" id="instruction">
+    Glisse tes images dans les zones ci-dessous pour commencer.
+  </div>
+
+  <!-- ── SETUP ── -->
+  <div class="setup-zone" id="setupZone">
+
+    <div class="drop-row">
+      <!-- Sujets -->
+      <div class="drop-area sujet-drop" id="dropSujets"
+           ondragover="handleDragOver(event,'dropSujets')"
+           ondragleave="handleDragLeave('dropSujets')"
+           ondrop="handleDrop(event,'sujet')">
+        <input type="file" accept="image/*" multiple onchange="handleFileInput(event,'sujet')" id="fileSujets">
+        <div class="drop-icon">🟢</div>
+        <div class="drop-label">Cartes Sujet</div>
+        <div class="drop-hint">
+          Glisse tes fichiers <strong>cartes-XX</strong> ici<br>
+          ou clique pour sélectionner
+        </div>
+        <div class="drop-count" id="countDropSujets">0 carte(s)</div>
+        <div class="drop-thumbs" id="thumbsSujets"></div>
+      </div>
+
+      <!-- Contraintes -->
+      <div class="drop-area contrainte-drop" id="dropContraintes"
+           ondragover="handleDragOver(event,'dropContraintes')"
+           ondragleave="handleDragLeave('dropContraintes')"
+           ondrop="handleDrop(event,'contrainte')">
+        <input type="file" accept="image/*" multiple onchange="handleFileInput(event,'contrainte')" id="fileContraintes">
+        <div class="drop-icon">🟣</div>
+        <div class="drop-label">Cartes Contrainte</div>
+        <div class="drop-hint">
+          Glisse tes fichiers <strong>contraintes-XX</strong> ici<br>
+          ou clique pour sélectionner
+        </div>
+        <div class="drop-count" id="countDropContraintes">0 carte(s)</div>
+        <div class="drop-thumbs" id="thumbsContraintes"></div>
+      </div>
+    </div>
+
+    <div class="setup-note">
+      💡 Tes fichiers <code style="background:rgba(0,0,0,0.06);padding:0.1em 0.3em;border-radius:2px">cartes-XX.jpg</code> et <code style="background:rgba(0,0,0,0.06);padding:0.1em 0.3em;border-radius:2px">contraintes-XX.jpg</code> sont lus directement depuis ton ordinateur — aucun upload, aucun serveur. Le nom de la carte est extrait du nom de fichier.
+    </div>
+
+    <div class="setup-actions">
+      <button class="btn btn-primary" id="btnLancer" onclick="lancerJeu()" disabled>▶ Lancer le jeu</button>
+      <button class="btn btn-ghost" onclick="resetSetup()">✕ Tout effacer</button>
+    </div>
+  </div>
+
+  <!-- ── GAME ── -->
+  <div class="game-zone" id="gameZone" style="display:none">
+
+    <!-- Cartes -->
+    <div class="card-table">
+      <div class="card-panel sujet">
+        <div class="card-panel-header">📗 Sujet</div>
+        <div class="card-panel-body" id="slotSujet">
+          <div class="card-empty-state">
+            <div class="empty-icon">🃏</div>
+            <span>En attente</span>
+          </div>
+        </div>
+      </div>
+      <div class="card-divider"></div>
+      <div class="card-panel contrainte">
+        <div class="card-panel-header">📘 Contrainte grammaticale</div>
+        <div class="card-panel-body" id="slotContrainte">
+          <div class="card-empty-state">
+            <div class="empty-icon">🃏</div>
+            <span>En attente</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Zone de phrase -->
+    <div class="sentence-area hidden" id="sentenceArea">
+      <div class="sentence-header">✏ Formule ta phrase</div>
+      <textarea class="sentence-input" id="sentenceInput"
+        placeholder="Écris une phrase en utilisant le sujet et la contrainte grammaticale…" rows="3"></textarea>
+    </div>
+
+    <!-- Actions jeu -->
+    <div class="actions">
+      <button class="btn btn-primary" id="btnPioche" onclick="piocherCartes()">▶ Piocher</button>
+      <button class="btn btn-secondary" id="btnDefausse" onclick="defausserCartes()" disabled>↓ Défausser</button>
+      <button class="btn btn-reset" onclick="remelanger()">↺ Remélanger</button>
+      <button class="btn btn-ghost" onclick="retourSetup()">⚙ Changer les cartes</button>
+    </div>
+
+    <!-- Défausse -->
+    <div class="section-divider" onclick="toggleDiscard()">
+      <hr><span id="discardLabel">▾ Défausse (0 carte)</span><hr>
+    </div>
+    <div id="discardContainer" style="display:none;width:100%;max-width:700px">
+      <div class="discard-empty" id="discardEmpty">Aucune carte défaussée</div>
+      <div class="discard-grid" id="discardGrid" style="display:none"></div>
+    </div>
+
+  </div><!-- /game-zone -->
+
+</main>
+
+<footer>Jeu de Phrases · Sujet + Contrainte grammaticale · Pioche — Formule — Défausse</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+// ── ÉTAT ─────────────────────────────────────────────────────────────
+// Cartes = { name, src (dataURL) }
+let loadedSujets = [];
+let loadedContraintes = [];
+let deckSujets = [];
+let deckContraintes = [];
+let discard = [];
+let currentSujet = null;
+let currentContrainte = null;
+let discardOpen = false;
+
+// ── UTILS ─────────────────────────────────────────────────────────────
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function nomDepuisFichier(filename) {
+  return filename.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function updateStats() {
+  document.getElementById('countSujets').textContent = deckSujets.length;
+  document.getElementById('countContraintes').textContent = deckContraintes.length;
+  document.getElementById('countDiscard').textContent = discard.length;
+  const n = discard.length;
+  document.getElementById('discardLabel').textContent =
+    (discardOpen ? '▴' : '▾') + ` Défausse (${n} carte${n > 1 ? 's' : ''})`;
+}
+
+function setInstruction(msg) {
+  document.getElementById('instruction').textContent = msg;
+}
+
+// ── CHARGEMENT FICHIERS ───────────────────────────────────────────────
+function readFilesAsDataURL(files) {
+  return Promise.all(Array.from(files).map(file =>
+    new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = e => resolve({ name: nomDepuisFichier(file.name), src: e.target.result });
+      reader.readAsDataURL(file);
+    })
+  ));
+}
+
+function handleDragOver(e, dropId) {
+  e.preventDefault();
+  document.getElementById(dropId).classList.add('drag-over');
+}
+
+function handleDragLeave(dropId) {
+  document.getElementById(dropId).classList.remove('drag-over');
+}
+
+async function handleDrop(e, type) {
+  e.preventDefault();
+  const dropId = type === 'sujet' ? 'dropSujets' : 'dropContraintes';
+  document.getElementById(dropId).classList.remove('drag-over');
+
+  const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+  if (!files.length) { showToast('Aucune image détectée'); return; }
+  await addCards(files, type);
+}
+
+async function handleFileInput(e, type) {
+  const files = Array.from(e.target.files);
+  if (!files.length) return;
+  await addCards(files, type);
+  e.target.value = ''; // reset input
+}
+
+async function addCards(files, type) {
+  const cards = await readFilesAsDataURL(files);
+
+  if (type === 'sujet') {
+    loadedSujets = [...loadedSujets, ...cards];
+    updateDropArea('dropSujets', 'countDropSujets', 'thumbsSujets', loadedSujets, 'sujet');
+  } else {
+    loadedContraintes = [...loadedContraintes, ...cards];
+    updateDropArea('dropContraintes', 'countDropContraintes', 'thumbsContraintes', loadedContraintes, 'contrainte');
+  }
+
+  checkLaunchReady();
+}
+
+function updateDropArea(dropId, countId, thumbsId, cards, type) {
+  const drop = document.getElementById(dropId);
+  const countEl = document.getElementById(countId);
+  const thumbsEl = document.getElementById(thumbsId);
+
+  countEl.style.display = 'block';
+  countEl.textContent = `${cards.length} carte${cards.length > 1 ? 's' : ''}`;
+
+  // Afficher les 6 premières miniatures
+  const preview = cards.slice(0, 6);
+  thumbsEl.innerHTML = preview.map(c =>
+    `<div class="drop-thumb"><img src="${c.src}" alt="${c.name}"></div>`
+  ).join('');
+
+  // Masquer le hint si on a des cartes
+  const hint = drop.querySelector('.drop-hint');
+  const icon = drop.querySelector('.drop-icon');
+  if (cards.length > 0) {
+    if (hint) hint.style.display = 'none';
+    if (icon) icon.style.display = 'none';
+    drop.classList.add('has-files');
+    // Désactiver l'input pour ne pas bloquer le re-clic (on peut toujours ajouter)
+    drop.classList.add('has-files');
+  }
+}
+
+function checkLaunchReady() {
+  const btn = document.getElementById('btnLancer');
+  btn.disabled = loadedSujets.length === 0 || loadedContraintes.length === 0;
+  if (loadedSujets.length > 0 && loadedContraintes.length === 0) {
+    setInstruction('Super ! Maintenant glisse tes cartes Contrainte (contraintes-XX) à droite.');
+  } else if (loadedContraintes.length > 0 && loadedSujets.length === 0) {
+    setInstruction('Super ! Maintenant glisse tes cartes Sujet (cartes-XX) à gauche.');
+  } else if (loadedSujets.length > 0 && loadedContraintes.length > 0) {
+    setInstruction(`${loadedSujets.length} sujets · ${loadedContraintes.length} contraintes · Prêt à lancer !`);
+  }
+}
+
+function resetSetup() {
+  loadedSujets = [];
+  loadedContraintes = [];
+
+  ['dropSujets','dropContraintes'].forEach((id,i) => {
+    const type = i === 0 ? 'sujet' : 'contrainte';
+    const countId = i === 0 ? 'countDropSujets' : 'countDropContraintes';
+    const thumbsId = i === 0 ? 'thumbsSujets' : 'thumbsContraintes';
+    document.getElementById(countId).style.display = 'none';
+    document.getElementById(thumbsId).innerHTML = '';
+    const drop = document.getElementById(id);
+    drop.classList.remove('has-files');
+    drop.querySelector('.drop-hint').style.display = '';
+    drop.querySelector('.drop-icon').style.display = '';
+  });
+
+  document.getElementById('btnLancer').disabled = true;
+  setInstruction('Glisse tes images dans les zones ci-dessous pour commencer.');
+}
+
+// ── LANCER / RETOUR ───────────────────────────────────────────────────
+function lancerJeu() {
+  deckSujets = shuffle([...loadedSujets]);
+  deckContraintes = shuffle([...loadedContraintes]);
+  discard = []; currentSujet = null; currentContrainte = null;
+
+  document.getElementById('setupZone').style.display = 'none';
+  document.getElementById('gameZone').style.display = 'flex';
+
+  renderSlot('slotSujet', null, 'sujet');
+  renderSlot('slotContrainte', null, 'contrainte');
+  document.getElementById('sentenceArea').classList.add('hidden');
+  document.getElementById('btnDefausse').disabled = true;
+
+  if (discardOpen) renderDiscard();
+  updateStats();
+  setInstruction('Prêt · Clique sur "Piocher" pour tirer un sujet et une contrainte grammaticale.');
+}
+
+function retourSetup() {
+  document.getElementById('gameZone').style.display = 'none';
+  document.getElementById('setupZone').style.display = 'flex';
+  setInstruction('Glisse tes images dans les zones ci-dessous pour commencer.');
+}
+
+// ── RENDU CARTES ──────────────────────────────────────────────────────
+function renderSlot(slotId, info, type) {
+  const slot = document.getElementById(slotId);
+  if (!info) {
+    slot.innerHTML = `<div class="card-empty-state"><div class="empty-icon">🃏</div><span>En attente</span></div>`;
+    return;
+  }
+  slot.innerHTML = `
+    <div class="card-display">
+      <div class="card-image-wrap">
+        <img src="${info.src}" alt="${info.name}">
+      </div>
+      <div class="card-title">${info.name}</div>
+    </div>`;
+}
+
+function renderDiscard() {
+  const empty = document.getElementById('discardEmpty');
+  const grid = document.getElementById('discardGrid');
+  if (discard.length === 0) {
+    empty.style.display = 'block';
+    grid.style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+  grid.style.display = 'grid';
+  grid.innerHTML = discard.map(c => `
+    <div class="discard-item type-${c.type}">
+      <div class="discard-thumb"><img src="${c.src}" alt="${c.name}"></div>
+      <div class="discard-item-label">${c.name}</div>
+    </div>`).join('');
+}
+
+// ── ACTIONS JEU ───────────────────────────────────────────────────────
+function piocherCartes() {
+  if (deckSujets.length === 0 || deckContraintes.length === 0) {
+    showToast(deckSujets.length === 0 ? 'Plus de sujets !' : 'Plus de contraintes !');
+    return;
+  }
+
+  if (currentSujet) discard.push({ ...currentSujet, type: 'sujet' });
+  if (currentContrainte) discard.push({ ...currentContrainte, type: 'contrainte' });
+
+  currentSujet = deckSujets.pop();
+  currentContrainte = deckContraintes.pop();
+
+  renderSlot('slotSujet', currentSujet, 'sujet');
+  renderSlot('slotContrainte', currentContrainte, 'contrainte');
+
+  document.getElementById('sentenceArea').classList.remove('hidden');
+  document.getElementById('sentenceInput').value = '';
+  document.getElementById('sentenceInput').focus();
+  document.getElementById('btnDefausse').disabled = false;
+
+  if (discardOpen) renderDiscard();
+  updateStats();
+  setInstruction('✍ Formule une phrase avec le sujet et la contrainte grammaticale, puis défausse.');
+}
+
+function defausserCartes() {
+  if (!currentSujet && !currentContrainte) return;
+  if (currentSujet) { discard.push({ ...currentSujet, type: 'sujet' }); currentSujet = null; }
+  if (currentContrainte) { discard.push({ ...currentContrainte, type: 'contrainte' }); currentContrainte = null; }
+
+  renderSlot('slotSujet', null, 'sujet');
+  renderSlot('slotContrainte', null, 'contrainte');
+  document.getElementById('sentenceArea').classList.add('hidden');
+  document.getElementById('sentenceInput').value = '';
+  document.getElementById('btnDefausse').disabled = true;
+
+  if (discardOpen) renderDiscard();
+  updateStats();
+  setInstruction('Prêt · Clique sur "Piocher" pour la prochaine paire.');
+  showToast('Cartes défaussées');
+}
+
+function remelanger() {
+  const allSujets = [...deckSujets];
+  const allContraintes = [...deckContraintes];
+  discard.forEach(c => c.type === 'sujet' ? allSujets.push(c) : allContraintes.push(c));
+  if (currentSujet) { allSujets.push(currentSujet); currentSujet = null; }
+  if (currentContrainte) { allContraintes.push(currentContrainte); currentContrainte = null; }
+
+  discard = [];
+  deckSujets = shuffle(allSujets);
+  deckContraintes = shuffle(allContraintes);
+
+  renderSlot('slotSujet', null, 'sujet');
+  renderSlot('slotContrainte', null, 'contrainte');
+  document.getElementById('sentenceArea').classList.add('hidden');
+  document.getElementById('sentenceInput').value = '';
+  document.getElementById('btnDefausse').disabled = true;
+
+  if (discardOpen) renderDiscard();
+  updateStats();
+  setInstruction('Prêt · Decks remélangés. Clique sur "Piocher" pour commencer.');
+  showToast('Decks remélangés !');
+}
+
+function toggleDiscard() {
+  discardOpen = !discardOpen;
+  document.getElementById('discardContainer').style.display = discardOpen ? 'block' : 'none';
+  if (discardOpen) renderDiscard();
+  updateStats();
+}
+</script>
+</body>
+</html>
